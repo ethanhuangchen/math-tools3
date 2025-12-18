@@ -3,496 +3,987 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>必提教育 - 可视化思维实验室</title>
+    <title>必提教育 - 数学思维智能系统 v1.5</title>
     <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
-        body { font-family: 'Noto Sans SC', sans-serif; background-color: #f0fdf4; }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #f8fafc; }
         .canvas-container { touch-action: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .grid-cell { transition: all 0.2s; }
+        .grid-cell:hover { transform: scale(1.1); z-index: 10; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
     </style>
 </head>
 <body>
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useRef } = React;
+        const { useState, useEffect, useRef, useMemo } = React;
 
-        // 图标组件
-        const IconGeometry = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm8.486-.486a5 5 0 11-7.072-7.072 5 5 0 017.072 7.072z" /></svg>;
-        const IconPizza = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" /></svg>;
-        const IconGame = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>;
-        const IconGrid = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>;
-
-        // 模块1：初中动点问题可视化
-        const MovingPointLab = () => {
-            const [t, setT] = useState(0); 
-            const [speed, setSpeed] = useState(1);
-            
-            const width = 300;
-            const height = 200;
-            const padding = 50;
-
-            const pDist = Math.min(t * speed * 30, width); 
-            const qDist = Math.min(t * speed * 15, 180);
-
-            const Ax = padding, Ay = padding;
-            const Bx = padding + width, By = padding;
-            const Cx = padding + width, Cy = padding + 180;
-            const Dx = padding, Dy = padding + 180;
-
-            const Px = Ax + pDist;
-            const Py = Ay;
-
-            const Qx = Bx;
-            const Qy = By + qDist;
-
-            const PB = width - pDist;
-            const BQ = qDist;
-            const areaReal = 0.5 * (PB/30) * (BQ/30); 
-
+        // --- 通用组件 ---
+        const LessonTemplate = ({ title, grade, tag, color, children }) => {
             return (
-                <div className="p-4 bg-white rounded-xl shadow-md border border-green-100">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center">
-                        <span className="bg-green-600 text-white p-1 rounded mr-2 text-sm">初中</span>
-                        动点问题模拟器 (ABPQ)
-                    </h3>
-                    <p className="text-gray-600 text-sm mb-4">
-                        题目：矩形ABCD中，AB=10cm, BC=6cm。点P从A出发沿AB向B运动(2cm/s)，点Q从B出发沿BC向C运动(1cm/s)。
-                        <br/>求：t 为何值时，△PBQ 面积最大？
-                    </p>
-
-                    <div className="flex flex-col md:flex-row gap-8">
-                        <div className="relative border bg-gray-50 rounded-lg mx-auto" style={{width: '100%', maxWidth: 400, height: 300}}>
-                            <svg width="100%" height="100%" viewBox="0 0 400 300">
-                                <rect x={Ax} y={Ay} width={width} height={180} fill="none" stroke="#333" strokeWidth="2" />
-                                <text x={Ax-15} y={Ay-5} className="text-sm">A</text>
-                                <text x={Bx+5} y={By-5} className="text-sm">B</text>
-                                <text x={Cx+5} y={Cy+15} className="text-sm">C</text>
-                                <text x={Dx-15} y={Dy+15} className="text-sm">D</text>
-
-                                <circle cx={Px} cy={Py} r="6" fill="#ef4444" />
-                                <text x={Px} y={Py-10} className="text-xs fill-red-600 font-bold">P</text>
-
-                                <circle cx={Qx} cy={Qy} r="6" fill="#3b82f6" />
-                                <text x={Qx+10} y={Qy} className="text-xs fill-blue-600 font-bold">Q</text>
-
-                                <path d={`M ${Px} ${Py} L ${Bx} ${By} L ${Qx} ${Qy} Z`} fill="rgba(34, 197, 94, 0.3)" stroke="#16a34a" strokeWidth="2" />
-                            </svg>
-                        </div>
-
-                        <div className="flex-1 space-y-4">
-                            <div className="bg-green-50 p-4 rounded-lg">
-                                <div className="text-sm text-gray-500">当前时间 t</div>
-                                <div className="text-3xl font-mono text-green-700 font-bold">{t.toFixed(1)} s</div>
-                                <input 
-                                    type="range" min="0" max="5" step="0.1" 
-                                    value={t} 
-                                    onChange={(e) => setT(parseFloat(e.target.value))}
-                                    className="w-full mt-2 accent-green-600"
-                                />
-                                <div className="flex justify-between text-xs text-gray-400">
-                                    <span>0s</span>
-                                    <span>5s</span>
-                                </div>
+                <div className="fade-in max-w-5xl mx-auto space-y-6 pb-12">
+                    <div className={`bg-white p-6 rounded-2xl shadow-sm border-l-8 border-${color}-500 flex justify-between items-start`}>
+                        <div>
+                            <div className="flex gap-2 mb-2">
+                                <span className={`px-2 py-0.5 rounded text-xs font-bold bg-${color}-100 text-${color}-700`}>{grade}</span>
+                                <span className="px-2 py-0.5 rounded text-xs font-bold bg-gray-100 text-gray-600">{tag}</span>
                             </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-white border p-3 rounded">
-                                    <div className="text-xs text-gray-400">线段 PB 长度</div>
-                                    <div className="font-bold">{(10 - t*2).toFixed(1)} cm</div>
-                                </div>
-                                <div className="bg-white border p-3 rounded">
-                                    <div className="text-xs text-gray-400">线段 BQ 长度</div>
-                                    <div className="font-bold">{(t*1).toFixed(1)} cm</div>
-                                </div>
-                            </div>
-
-                            <div className="bg-green-600 text-white p-4 rounded-lg shadow-lg">
-                                <div className="text-sm opacity-80">△PBQ 面积 S = 1/2 × PB × BQ</div>
-                                <div className="text-2xl font-bold mt-1">{areaReal.toFixed(2)} cm²</div>
-                            </div>
+                            <h2 className="text-2xl font-black text-gray-800">{title}</h2>
                         </div>
                     </div>
+                    {children}
                 </div>
             );
         };
 
-        // 模块2：小学分数可视化
-        const FractionVisualizer = () => {
-            const [numerator, setNumerator] = useState(1);
-            const [denominator, setDenominator] = useState(4);
+        const ConceptCard = ({ title, desc, formula, grade }) => (
+            <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-6 bg-white rounded-xl shadow-sm border border-dashed border-gray-300">
+                <div className="text-6xl opacity-20">📖</div>
+                <h3 className="text-2xl font-bold text-gray-700">{title}</h3>
+                <p className="text-gray-500 max-w-md">{desc}</p>
+                {formula && (
+                    <div className="bg-blue-50 px-6 py-4 rounded-lg font-mono text-lg border-l-4 border-blue-500 text-blue-900 shadow-sm">
+                        {formula}
+                    </div>
+                )}
+            </div>
+        );
 
-            const getPath = () => {
-                if (numerator === denominator) return "M 50 50 m -45 0 a 45 45 0 1 1 90 0 a 45 45 0 1 1 -90 0"; 
-                const largeArc = (numerator/denominator) > 0.5 ? 1 : 0;
-                const endX = 50 + 45 * Math.cos(2 * Math.PI * (numerator/denominator));
-                const endY = 50 + 45 * Math.sin(2 * Math.PI * (numerator/denominator));
-                return `M 50 50 L 95 50 A 45 45 0 ${largeArc} 1 ${endX} ${endY} Z`;
+        // ================= 一年级模块 =================
+
+        // 1-1. 凑十法 (Make 10)
+        const MakeTen = () => {
+            const [num1, setNum1] = useState(8);
+            const [num2, setNum2] = useState(5);
+            const [step, setStep] = useState(0); // 0: 初始, 1: 拆分, 2: 凑十, 3: 结果
+
+            const need = 10 - num1;
+            const remain = num2 - need;
+
+            const reset = () => setStep(0);
+
+            return (
+                <LessonTemplate title="凑十法 (加法巧算)" grade="一年级" tag="数感与计算" color="blue">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        {/* 交互演示区 */}
+                        <div className="bg-white p-6 rounded-xl shadow-sm border">
+                            <h3 className="font-bold text-lg mb-4 text-gray-700">计算: {num1} + {num2} = ?</h3>
+                            
+                            <div className="flex flex-col gap-4 min-h-[200px] justify-center">
+                                {/* 第一行：Num1 (蓝色圆点) */}
+                                <div className="flex gap-2 bg-blue-50 p-2 rounded-lg border border-blue-100 w-fit">
+                                    {Array.from({length: 10}).map((_, i) => (
+                                        <div key={`n1-${i}`} className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-white transition-all duration-500 ${i < num1 ? 'bg-blue-500' : 'bg-transparent border border-dashed border-blue-300'}`}>
+                                            {i < num1 ? 1 : ''}
+                                        </div>
+                                    ))}
+                                    <span className="ml-2 text-blue-800 font-bold self-center">{num1}</span>
+                                </div>
+
+                                {/* 箭头指示凑十 */}
+                                {step >= 1 && (
+                                    <div className="text-center text-sm text-gray-400">
+                                        ↓ 需要 {need} 个变成 10
+                                    </div>
+                                )}
+
+                                {/* 第二行：Num2 (红色圆点) */}
+                                <div className="flex gap-2 bg-red-50 p-2 rounded-lg border border-red-100 w-fit relative">
+                                    {Array.from({length: num2}).map((_, i) => (
+                                        <div 
+                                            key={`n2-${i}`} 
+                                            className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-white transition-all duration-700 ${
+                                                step >= 2 && i < need 
+                                                ? 'bg-blue-400 translate-y-[-72px] opacity-50' // 飞上去凑十
+                                                : 'bg-red-500'
+                                            }`}
+                                        >
+                                            1
+                                        </div>
+                                    ))}
+                                    <span className="ml-2 text-red-800 font-bold self-center">{num2}</span>
+                                </div>
+                            </div>
+
+                            <div className="mt-8 flex gap-4">
+                                <button onClick={() => setStep(prev => Math.min(3, prev + 1))} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow transition-all disabled:opacity-50" disabled={step===3}>
+                                    下一步
+                                </button>
+                                <button onClick={reset} className="px-4 py-2 border rounded-lg hover:bg-gray-50 text-gray-600">重置</button>
+                            </div>
+                        </div>
+
+                        {/* 步骤讲解区 */}
+                        <div className="space-y-4">
+                            <div className={`p-4 rounded-lg transition-all ${step === 0 ? 'bg-blue-100 border-l-4 border-blue-600 shadow-md' : 'bg-gray-50 opacity-60'}`}>
+                                <h4 className="font-bold">第一步：看大数，分小数</h4>
+                                <p className="text-sm">看到 {num1}，想把 {num2} 分成两部分。</p>
+                            </div>
+                            <div className={`p-4 rounded-lg transition-all ${step === 1 ? 'bg-blue-100 border-l-4 border-blue-600 shadow-md' : 'bg-gray-50 opacity-60'}`}>
+                                <h4 className="font-bold">第二步：凑成十</h4>
+                                <p className="text-sm">{num1} 需要 {need} 就能凑成 10。</p>
+                                <div className="mt-2 text-center font-mono font-bold bg-white p-2 rounded">
+                                    {num2} ➔ {need} + {remain}
+                                </div>
+                            </div>
+                            <div className={`p-4 rounded-lg transition-all ${step >= 2 ? 'bg-blue-100 border-l-4 border-blue-600 shadow-md' : 'bg-gray-50 opacity-60'}`}>
+                                <h4 className="font-bold">第三步：算得数</h4>
+                                <p className="text-sm">{num1} + {need} = 10，再加上剩下的 {remain}。</p>
+                                <p className="text-xl font-black text-blue-700 mt-2 text-center">10 + {remain} = {10 + remain}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mt-6 p-4 bg-yellow-50 rounded-xl text-center">
+                        <label className="text-sm font-bold text-gray-500 mr-4">试试其他题目：</label>
+                        <input type="range" min="6" max="9" value={num1} onChange={e=>{setNum1(Number(e.target.value)); reset();}} className="align-middle accent-blue-600"/>
+                        <span className="mx-2 font-bold text-blue-700">{num1}</span>
+                        <span>+</span>
+                        <input type="range" min="2" max="9" value={num2} onChange={e=>{setNum2(Number(e.target.value)); reset();}} className="mx-2 align-middle accent-red-600"/>
+                        <span className="font-bold text-red-700">{num2}</span>
+                    </div>
+                </LessonTemplate>
+            );
+        };
+
+        // 1-3. 比大小 (Compare)
+        const CompareNumbers = () => {
+            const [left, setLeft] = useState(5);
+            const [right, setRight] = useState(8);
+            const [mode, setMode] = useState('?'); // < > =
+
+            const check = () => {
+                if (left > right) setMode('>');
+                else if (left < right) setMode('<');
+                else setMode('=');
+            };
+
+            const random = () => {
+                setLeft(Math.floor(Math.random() * 20));
+                setRight(Math.floor(Math.random() * 20));
+                setMode('?');
             };
 
             return (
-                <div className="p-4 bg-white rounded-xl shadow-md border border-orange-100">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center">
-                        <span className="bg-orange-500 text-white p-1 rounded mr-2 text-sm">小学</span>
-                        分数可视化披萨
-                    </h3>
-                    
-                    <div className="flex flex-col items-center gap-6 py-6">
-                        <div className="flex items-center gap-8">
+                <LessonTemplate title="比大小 (认识符号)" grade="一年级" tag="数感" color="green">
+                    <div className="flex flex-col items-center justify-center space-y-8 py-10">
+                        <div className="flex items-center gap-8 text-6xl font-black text-gray-800">
                             <div className="flex flex-col items-center">
-                                <button 
-                                    onClick={() => setNumerator(Math.min(numerator+1, denominator))}
-                                    className="w-10 h-10 bg-gray-200 rounded-full hover:bg-gray-300 font-bold text-xl"
-                                >+</button>
-                                <div className="text-4xl font-bold my-2 text-orange-600 border-b-4 border-black px-4">{numerator}</div>
-                                <div className="text-4xl font-bold my-2 text-gray-800 px-4">{denominator}</div>
-                                <button 
-                                    onClick={() => setNumerator(Math.max(numerator-1, 0))}
-                                    className="w-10 h-10 bg-gray-200 rounded-full hover:bg-gray-300 font-bold text-xl"
-                                >-</button>
+                                <span className="text-blue-600">{left}</span>
+                                <div className="flex gap-1 mt-2">
+                                    {Array.from({length: left}).map((_, i) => <div key={i} className="w-3 h-3 bg-blue-400 rounded-full"></div>)}
+                                </div>
                             </div>
 
-                            <div className="relative w-48 h-48">
-                                <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
-                                    <circle cx="50" cy="50" r="45" fill="#eee" stroke="#ccc" strokeWidth="1"/>
-                                    {[...Array(denominator)].map((_, i) => {
-                                        const angle = (i * 360) / denominator;
-                                        return (
-                                            <line 
-                                                key={i}
-                                                x1="50" y1="50" 
-                                                x2={50 + 45 * Math.cos((angle * Math.PI)/180)} 
-                                                y2={50 + 45 * Math.sin((angle * Math.PI)/180)} 
-                                                stroke="white" strokeWidth="1"
-                                            />
-                                        )
-                                    })}
-                                    <path d={getPath()} fill="#f97316" fillOpacity="0.8" />
-                                </svg>
+                            <div className="w-32 h-32 flex items-center justify-center bg-gray-100 rounded-2xl border-4 border-gray-200 text-green-600 transition-all duration-500 transform scale-110">
+                                {mode === '?' ? '?' : mode}
+                            </div>
+
+                            <div className="flex flex-col items-center">
+                                <span className="text-red-600">{right}</span>
+                                <div className="flex gap-1 mt-2">
+                                    {Array.from({length: right}).map((_, i) => <div key={i} className="w-3 h-3 bg-red-400 rounded-full"></div>)}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-4">
+                            <button onClick={() => setMode('>')} className="w-16 h-16 text-3xl font-bold bg-white border-2 border-gray-200 rounded-xl hover:bg-green-50 hover:border-green-400 hover:text-green-600 transition-all"> &gt; </button>
+                            <button onClick={() => setMode('<')} className="w-16 h-16 text-3xl font-bold bg-white border-2 border-gray-200 rounded-xl hover:bg-green-50 hover:border-green-400 hover:text-green-600 transition-all"> &lt; </button>
+                            <button onClick={() => setMode('=')} className="w-16 h-16 text-3xl font-bold bg-white border-2 border-gray-200 rounded-xl hover:bg-green-50 hover:border-green-400 hover:text-green-600 transition-all"> = </button>
+                        </div>
+
+                        <div className="flex gap-4">
+                             <button onClick={check} className="bg-green-600 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg hover:bg-green-700 active:scale-95 transition-all">
+                                🐊 鳄鱼吃哪个？
+                            </button>
+                            <button onClick={random} className="bg-white text-gray-600 border px-6 py-3 rounded-xl font-bold hover:bg-gray-50 transition-all">
+                                🎲 换一题
+                            </button>
+                        </div>
+                        
+                        {mode !== '?' && (
+                            <div className="bg-yellow-50 p-4 rounded-xl text-yellow-800 font-bold animate-bounce">
+                                {mode === '>' ? '鳄鱼嘴巴朝左开，大数在左边！' : (mode === '<' ? '鳄鱼嘴巴朝右开，大数在右边！' : '两边一样大，鳄鱼闭嘴巴！')}
+                            </div>
+                        )}
+                    </div>
+                </LessonTemplate>
+            );
+        };
+
+
+        // ================= 四年级模块 =================
+
+        // 4-1. 鸡兔同笼 (ChickenRabbit) - 完整版
+        const ChickenRabbit = () => {
+            const [heads, setHeads] = useState(10);
+            const [legs, setLegs] = useState(26); // Default valid: 7 rabbits, 3 chickens (7*4 + 3*2 = 28+6=34) wait. 3*2+7*4 = 6+28=34. Let's do 3 rabbits, 7 chickens: 12 + 14 = 26.
+            const [tab, setTab] = useState('list'); // list, lift, eqn
+
+            // Solution
+            const rabbitCount = (legs - 2 * heads) / 2;
+            const chickenCount = heads - rabbitCount;
+            const isValid = Number.isInteger(rabbitCount) && rabbitCount >= 0 && chickenCount >= 0;
+
+            return (
+                <LessonTemplate title="鸡兔同笼问题" grade="四年级" tag="经典应用题" color="purple">
+                     <div className="bg-purple-50 p-6 rounded-xl flex gap-8 items-center justify-center mb-6">
+                        <div className="flex flex-col items-center">
+                            <label className="font-bold text-gray-600">总头数</label>
+                            <div className="flex items-center gap-2">
+                                <input type="range" min="1" max="20" value={heads} onChange={e=>setHeads(Number(e.target.value))} className="accent-purple-600"/>
+                                <span className="text-2xl font-black text-purple-700">{heads}</span>
+                            </div>
+                        </div>
+                        <div className="flex flex-col items-center">
+                            <label className="font-bold text-gray-600">总脚数</label>
+                            <div className="flex items-center gap-2">
+                                <input type="range" min={heads*2} max={heads*4} step="2" value={legs} onChange={e=>setLegs(Number(e.target.value))} className="accent-purple-600"/>
+                                <span className="text-2xl font-black text-purple-700">{legs}</span>
                             </div>
                         </div>
                     </div>
-                </div>
+
+                    {!isValid ? (
+                         <div className="p-8 text-center text-red-500 font-bold bg-red-50 rounded-xl">
+                            ❌ 这个头和脚的数量组合是不可能的！<br/><span className="text-sm font-normal text-gray-500">（脚的数量必须是偶数，且介于 2倍头数 和 4倍头数 之间）</span>
+                        </div>
+                    ) : (
+                        <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+                            <div className="flex border-b bg-gray-50">
+                                {[{id:'list', label:'笨办法：列表法'}, {id:'lift', label:'聪明法：抬腿法'}, {id:'eqn', label:'通用法：方程法'}].map(t => (
+                                    <button 
+                                        key={t.id} 
+                                        onClick={() => setTab(t.id)}
+                                        className={`flex-1 py-4 font-bold text-sm ${tab === t.id ? 'bg-white text-purple-700 border-t-2 border-purple-600' : 'text-gray-500 hover:bg-gray-100'}`}
+                                    >
+                                        {t.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="p-6 min-h-[300px]">
+                                {tab === 'list' && (
+                                    <div className="overflow-x-auto">
+                                        <p className="mb-4 text-gray-600">我们就从全是鸡开始，一只一只把鸡变成兔子，看看脚的变化：</p>
+                                        <table className="w-full text-center border-collapse text-sm">
+                                            <thead>
+                                                <tr className="bg-gray-100">
+                                                    <th className="p-2 border">鸡 (2脚)</th>
+                                                    <th className="p-2 border">兔 (4脚)</th>
+                                                    <th className="p-2 border">总脚数 (计算)</th>
+                                                    <th className="p-2 border">是否符合 {legs}?</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {Array.from({length: Math.min(heads + 1, 12)}).map((_, i) => {
+                                                    const c = heads - i; // Start with all chickens
+                                                    const r = i;
+                                                    const l = c*2 + r*4;
+                                                    const isMatch = l === legs;
+                                                    return (
+                                                        <tr key={i} className={isMatch ? "bg-green-100 font-bold" : ""}>
+                                                            <td className="p-2 border">{c}</td>
+                                                            <td className="p-2 border">{r}</td>
+                                                            <td className="p-2 border">{c}×2 + {r}×4 = {l}</td>
+                                                            <td className="p-2 border">{isMatch ? "✅ 对了！" : (l < legs ? "太少" : "太多")}</td>
+                                                        </tr>
+                                                    )
+                                                })}
+                                                {heads > 11 && <tr><td colSpan="4" className="p-2 text-gray-400">... (列表太长省略)</td></tr>}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+
+                                {tab === 'lift' && (
+                                    <div className="flex flex-col items-center">
+                                        <div className="text-lg mb-6 leading-relaxed text-gray-700">
+                                            <p>1. 假如你是命令官，吹一声哨子：<span className="font-bold text-purple-600">"全体动物，抬起一只脚！"</span> (少 {heads} 只脚)</p>
+                                            <p>2. 再吹一声哨子：<span className="font-bold text-purple-600">"再抬起一只脚！"</span> (又少 {heads} 只脚)</p>
+                                            <p>3. 这时候，<span className="font-bold text-blue-600">鸡</span>已经一屁股坐在地上了 (0只脚)。</p>
+                                            <p>4. 剩下的全是<span className="font-bold text-red-600">兔子</span>站着的脚 (每只兔剩2只脚)。</p>
+                                        </div>
+                                        <div className="bg-yellow-50 p-6 rounded-xl w-full max-w-lg">
+                                            <div className="flex justify-between border-b pb-2 mb-2">
+                                                <span>总脚数</span>
+                                                <span className="font-mono">{legs}</span>
+                                            </div>
+                                            <div className="flex justify-between border-b pb-2 mb-2 text-gray-500">
+                                                <span>抬起 2 × 头数</span>
+                                                <span className="font-mono">- {heads * 2}</span>
+                                            </div>
+                                            <div className="flex justify-between font-bold text-lg mb-4">
+                                                <span>剩下的脚 (全属兔子)</span>
+                                                <span className="font-mono text-red-600">{legs - heads * 2}</span>
+                                            </div>
+                                            <div className="text-center">
+                                                <span className="bg-red-100 text-red-800 px-3 py-1 rounded">
+                                                    兔子数量 = {legs - heads * 2} ÷ 2 = <span className="text-2xl">{rabbitCount}</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {tab === 'eqn' && (
+                                    <div className="space-y-6">
+                                        <div className="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500">
+                                            <h4 className="font-bold text-blue-800">解：设兔子有 x 只。</h4>
+                                            <div className="font-mono mt-2 space-y-2 text-gray-700">
+                                                <p>那么鸡就有 ({heads} - x) 只。</p>
+                                                <p>根据脚的数量列方程：</p>
+                                                <p className="font-bold text-lg bg-white p-2 rounded">4x + 2({heads} - x) = {legs}</p>
+                                                <p>4x + {2*heads} - 2x = {legs}</p>
+                                                <p>2x = {legs - 2*heads}</p>
+                                                <p>x = {rabbitCount}</p>
+                                            </div>
+                                            <div className="mt-4 pt-4 border-t border-blue-200">
+                                                <p>鸡的数量：{heads} - {rabbitCount} = {chickenCount}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex justify-center gap-8 text-center">
+                                            <div>
+                                                <div className="text-4xl">🐇</div>
+                                                <div className="font-bold text-gray-600">兔子 {rabbitCount} 只</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-4xl">🐔</div>
+                                                <div className="font-bold text-gray-600">鸡 {chickenCount} 只</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </LessonTemplate>
             );
         };
 
-        // 模块3：口算 PK
-        const MathGame = () => {
-            const [gameState, setGameState] = useState('idle'); 
-            const [score, setScore] = useState(0);
-            const [timeLeft, setTimeLeft] = useState(30);
-            const [problem, setProblem] = useState({q: '', a: 0});
-            const [input, setInput] = useState('');
 
-            useEffect(() => {
-                let timer;
-                if (gameState === 'playing' && timeLeft > 0) {
-                    timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
-                } else if (timeLeft === 0) {
-                    setGameState('finished');
-                }
-                return () => clearTimeout(timer);
-            }, [gameState, timeLeft]);
+        // ================= 五年级模块 =================
 
-            const generateProblem = () => {
-                const type = Math.random() > 0.5 ? '+' : '-';
-                const a = Math.floor(Math.random() * 20) + 1;
-                const b = Math.floor(Math.random() * 20) + 1;
-                if (type === '+') {
-                    setProblem({ q: `${a} + ${b} = ?`, a: a + b });
-                } else {
-                    const max = Math.max(a, b);
-                    const min = Math.min(a, b);
-                    setProblem({ q: `${max} - ${min} = ?`, a: max - min });
-                }
-            };
+        // 5-1. 行程问题 (MotionProblem)
+        const MotionProblem = () => {
+            const [mode, setMode] = useState('meet'); // meet (相遇), chase (追及), early (提前), circle (环形)
+            const [time, setTime] = useState(0);
+            const [speedA, setSpeedA] = useState(5); // Blue
+            const [speedB, setSpeedB] = useState(3); // Red
+            const [distance, setDistance] = useState(100); // For linear total dist
+            const [earlyTime, setEarlyTime] = useState(5); // For early start
 
-            const startGame = () => {
-                setScore(0);
-                setTimeLeft(30);
-                setGameState('playing');
-                generateProblem();
-                setInput('');
-            };
-
-            const handleSubmit = (e) => {
-                e.preventDefault();
-                if (parseInt(input) === problem.a) {
-                    setScore(score + 10);
-                    generateProblem();
-                    setInput('');
-                    if (navigator.vibrate) navigator.vibrate(50);
-                } else {
-                    setInput('');
-                    document.getElementById('ans-input').classList.add('animate-pulse', 'bg-red-100');
-                    setTimeout(() => document.getElementById('ans-input').classList.remove('animate-pulse', 'bg-red-100'), 500);
-                }
-            };
+            const maxTime = 20;
+            
+            // Calculations
+            let posA, posB, desc;
+            
+            if (mode === 'meet') {
+                // 相遇：A从左往右，B从右往左
+                posA = speedA * time;
+                posB = distance - speedB * time;
+                const meetTime = distance / (speedA + speedB);
+                desc = `相向而行，速度和×时间=总路程。相遇时间: ${meetTime.toFixed(1)}s`;
+                // Stop visual at meet
+            } else if (mode === 'chase') {
+                // 追及：A在后(0)，B在前(gap)，同向向右
+                // Gap is set by "distance" slider for reuse
+                const gap = 30; 
+                posA = speedA * time;
+                posB = gap + speedB * time;
+                desc = `同向而行，速度差×时间=追及路程。A追B (差距${gap}m)`;
+            } else if (mode === 'early') {
+                // 提前出发：B先走 earlyTime 秒
+                posA = speedA * Math.max(0, time - earlyTime);
+                posB = speedB * time;
+                desc = `B先出发 ${earlyTime}s，A再去追。`;
+            }
 
             return (
-                <div className="p-4 bg-white rounded-xl shadow-md border border-purple-100">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center">
-                        <span className="bg-purple-600 text-white p-1 rounded mr-2 text-sm">通用</span>
-                        极速口算挑战
-                    </h3>
-                    <div className="text-center py-6">
-                        {gameState === 'idle' && (
-                            <div className="space-y-4">
-                                <div className="text-5xl">🚀</div>
-                                <button onClick={startGame} className="bg-purple-600 text-white px-8 py-3 rounded-full text-lg font-bold shadow hover:bg-purple-700 transition">开始挑战</button>
-                            </div>
-                        )}
-                        {gameState === 'playing' && (
-                            <div className="space-y-4">
-                                <div className="flex justify-between text-lg font-bold px-4">
-                                    <span className="text-purple-600">得分: {score}</span>
-                                    <span className={`${timeLeft < 10 ? 'text-red-500' : 'text-gray-600'}`}>倒计时: {timeLeft}s</span>
+                <LessonTemplate title="行程问题实验室" grade="五年级" tag="动态几何" color="red">
+                     {/* 模式切换 */}
+                     <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+                        {[
+                            {id: 'meet', label: '1. 相遇问题', icon: '🤝'},
+                            {id: 'chase', label: '2. 追及问题', icon: '🏃'},
+                            {id: 'early', label: '3. 提前出发', icon: '⏱️'},
+                            {id: 'circle', label: '4. 环形跑道', icon: '⭕'}
+                        ].map(m => (
+                            <button 
+                                key={m.id}
+                                onClick={() => { setMode(m.id); setTime(0); }}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold whitespace-nowrap ${mode === m.id ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                            >
+                                <span>{m.icon}</span> {m.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* 画布 */}
+                    <div className="bg-gray-800 rounded-xl p-8 relative h-[300px] overflow-hidden flex flex-col justify-center mb-6">
+                        
+                        {mode !== 'circle' ? (
+                            // 直线跑道
+                            <>
+                                <div className="absolute top-1/2 left-8 right-8 h-2 bg-gray-600 rounded"></div>
+                                {/* 起终点标记 */}
+                                <div className="absolute top-1/2 left-8 -mt-2 w-1 h-4 bg-white"></div>
+                                <div className="absolute top-1/2 right-8 -mt-2 w-1 h-4 bg-white"></div>
+                                
+                                {/* Object A (Blue) */}
+                                <div 
+                                    className="absolute top-1/2 w-8 h-8 -ml-4 -mt-4 bg-blue-500 rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white text-xs z-10 transition-all duration-75"
+                                    style={{ left: `calc(2rem + ${(posA / (mode==='meet'?distance:150)) * 100}%)` }} // Simple scaling
+                                >
+                                    A
                                 </div>
-                                <div className="text-5xl font-mono font-bold py-4">{problem.q}</div>
-                                <form onSubmit={handleSubmit}>
-                                    <input 
-                                        id="ans-input"
-                                        type="number" 
-                                        value={input} 
-                                        onChange={(e) => setInput(e.target.value)}
-                                        className="border-2 border-purple-300 rounded-lg text-3xl text-center w-32 p-2 focus:outline-none focus:border-purple-600"
-                                        autoFocus
-                                    />
-                                </form>
-                            </div>
-                        )}
-                        {gameState === 'finished' && (
-                            <div className="space-y-4">
-                                <div className="text-5xl">🏆</div>
-                                <p className="text-xl">最终得分: <span className="text-purple-600 font-bold">{score}</span></p>
-                                <button onClick={startGame} className="text-purple-600 font-bold underline">再来一局</button>
+
+                                {/* Object B (Red) */}
+                                <div 
+                                    className="absolute top-1/2 w-8 h-8 -ml-4 -mt-4 bg-red-500 rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white text-xs z-10 transition-all duration-75"
+                                    style={{ left: `calc(2rem + ${(posB / (mode==='meet'?distance:150)) * 100}%)` }}
+                                >
+                                    B
+                                </div>
+                                
+                                <div className="absolute bottom-4 left-0 w-full text-center text-gray-400 text-sm">
+                                    {desc}
+                                </div>
+                            </>
+                        ) : (
+                            // 环形跑道
+                            <div className="relative w-full h-full flex items-center justify-center">
+                                <div className="w-48 h-48 border-4 border-gray-600 rounded-full relative">
+                                    {/* A (Blue) */}
+                                    <div 
+                                        className="absolute w-6 h-6 bg-blue-500 rounded-full border-2 border-white -ml-3 -mt-3 shadow-lg"
+                                        style={{ 
+                                            left: `${50 + 50 * Math.cos(speedA * time * 0.1 - 1.57)}%`, 
+                                            top: `${50 + 50 * Math.sin(speedA * time * 0.1 - 1.57)}%` 
+                                        }}
+                                    ></div>
+                                    {/* B (Red) */}
+                                    <div 
+                                        className="absolute w-6 h-6 bg-red-500 rounded-full border-2 border-white -ml-3 -mt-3 shadow-lg"
+                                        style={{ 
+                                            left: `${50 + 50 * Math.cos(speedB * time * 0.1 - 1.57)}%`, 
+                                            top: `${50 + 50 * Math.sin(speedB * time * 0.1 - 1.57)}%` 
+                                        }}
+                                    ></div>
+                                </div>
+                                <div className="absolute bottom-2 text-gray-400 text-xs">同地出发，背向而行(相遇) 或 同向而行(追及)</div>
                             </div>
                         )}
                     </div>
-                </div>
+
+                    {/* 控制台 */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 bg-gray-50 p-6 rounded-xl">
+                        <div className="space-y-4">
+                            <div>
+                                <label className="flex justify-between text-sm font-bold text-blue-700">
+                                    <span>A 速度</span>
+                                    <span>{speedA} m/s</span>
+                                </label>
+                                <input type="range" min="1" max="10" value={speedA} onChange={e=>setSpeedA(Number(e.target.value))} className="w-full accent-blue-600"/>
+                            </div>
+                            <div>
+                                <label className="flex justify-between text-sm font-bold text-red-700">
+                                    <span>B 速度</span>
+                                    <span>{speedB} m/s</span>
+                                </label>
+                                <input type="range" min="1" max="10" value={speedB} onChange={e=>setSpeedB(Number(e.target.value))} className="w-full accent-red-600"/>
+                            </div>
+                            {mode === 'meet' && (
+                                <div>
+                                    <label className="flex justify-between text-sm font-bold text-gray-600">
+                                        <span>总路程</span>
+                                        <span>{distance} m</span>
+                                    </label>
+                                    <input type="range" min="50" max="200" value={distance} onChange={e=>setDistance(Number(e.target.value))} className="w-full"/>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex flex-col justify-center">
+                            <label className="text-sm font-bold text-gray-600 mb-2">时间轴 (Time): {time}s</label>
+                            <input 
+                                type="range" min="0" max="30" step="0.1" 
+                                value={time} 
+                                onChange={e=>setTime(Number(e.target.value))} 
+                                className="w-full h-4 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-gray-800"
+                            />
+                            <div className="flex gap-4 mt-4">
+                                <button onClick={() => {
+                                    const interval = setInterval(() => {
+                                        setTime(t => {
+                                            if(t >= 30) { clearInterval(interval); return 30; }
+                                            return parseFloat((t + 0.1).toFixed(1));
+                                        });
+                                    }, 100);
+                                }} className="flex-1 bg-gray-800 text-white py-2 rounded-lg font-bold hover:bg-gray-700">▶ 播放</button>
+                                <button onClick={() => setTime(0)} className="px-4 border rounded-lg hover:bg-white">⏮ 重置</button>
+                            </div>
+                        </div>
+                    </div>
+                </LessonTemplate>
             );
         };
 
-        // 模块4：大九九乘法表速算原理
-        const BigMultiplicationVisualizer = () => {
-            const [numA, setNumA] = useState(13); // 默认值稍微变一下，方便展示
-            const [numB, setNumB] = useState(15);
+        // ================= 游戏模块 =================
 
-            const unitA = numA - 10;
-            const unitB = numB - 10;
+        // Game 1: 大九九乘法表 (Multiplication Table 19x19)
+        const MultiplicationTable = () => {
+            const [max, setMax] = useState(9); // 9 or 19
+            const [hover, setHover] = useState(null); // {r, c}
 
-            // 尺寸计算
-            const scale = 18; // 稍微放大一点方格
-            const totalWidth = numB * scale;
-            const totalHeight = numA * scale;
+            return (
+                <LessonTemplate title="乘法表探索" grade="通用" tag="数感训练" color="indigo">
+                    <div className="flex justify-center mb-6 gap-4">
+                        <button onClick={() => setMax(9)} className={`px-4 py-2 rounded-full font-bold ${max===9 ? 'bg-indigo-600 text-white' : 'bg-gray-100'}`}>基础 (9x9)</button>
+                        <button onClick={() => setMax(19)} className={`px-4 py-2 rounded-full font-bold ${max===19 ? 'bg-indigo-600 text-white' : 'bg-gray-100'}`}>大九九 (19x19)</button>
+                    </div>
+
+                    <div className="overflow-auto bg-white p-4 rounded-xl shadow border flex justify-center">
+                        <div 
+                            className="grid gap-1" 
+                            style={{ 
+                                gridTemplateColumns: `30px repeat(${max}, minmax(30px, 1fr))`,
+                                fontSize: max === 19 ? '10px' : '14px'
+                            }}
+                        >
+                            {/* Header Row */}
+                            <div className="font-bold text-indigo-600 flex items-center justify-center">×</div>
+                            {Array.from({length: max}).map((_, i) => (
+                                <div key={`h-${i}`} className={`font-bold text-indigo-600 flex items-center justify-center bg-indigo-50 rounded ${hover?.c === i+1 ? 'bg-indigo-200' : ''}`}>
+                                    {i+1}
+                                </div>
+                            ))}
+
+                            {/* Rows */}
+                            {Array.from({length: max}).map((_, r) => (
+                                <React.Fragment key={`row-${r}`}>
+                                    {/* Row Header */}
+                                    <div className={`font-bold text-indigo-600 flex items-center justify-center bg-indigo-50 rounded ${hover?.r === r+1 ? 'bg-indigo-200' : ''}`}>
+                                        {r+1}
+                                    </div>
+                                    {/* Cells */}
+                                    {Array.from({length: max}).map((_, c) => {
+                                        const val = (r+1) * (c+1);
+                                        const isHover = hover?.r === r+1 && hover?.c === c+1;
+                                        const isRowHigh = hover?.r === r+1;
+                                        const isColHigh = hover?.c === c+1;
+                                        
+                                        return (
+                                            <div 
+                                                key={`c-${r}-${c}`}
+                                                onMouseEnter={() => setHover({r: r+1, c: c+1})}
+                                                onMouseLeave={() => setHover(null)}
+                                                className={`
+                                                    aspect-square flex items-center justify-center rounded cursor-pointer transition-colors
+                                                    ${isHover ? 'bg-indigo-600 text-white font-bold scale-110 shadow-lg z-10' : 
+                                                      isRowHigh || isColHigh ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-50 text-gray-400'}
+                                                `}
+                                            >
+                                                {val}
+                                            </div>
+                                        );
+                                    })}
+                                </React.Fragment>
+                            ))}
+                        </div>
+                    </div>
+                </LessonTemplate>
+            );
+        };
+
+        // Game 2: Sudoku (数独)
+        const SudokuGame = () => {
+            const [level, setLevel] = useState(4); // 4 or 9
+            const [board, setBoard] = useState([]);
+            const [selected, setSelected] = useState(null); // index
             
-            // 当前计算结果
-            const step1Sum = numA + unitB; 
-            const step1Res = step1Sum * 10; 
-            const step2Res = unitA * unitB; 
-            const finalRes = step1Res + step2Res; 
+            // Simple puzzles
+            const puzzles = {
+                4: [
+                    [0, 2, 0, 0, 1, 0, 4, 0, 0, 4, 0, 2, 0, 0, 3, 0], // Solution: 3214, 1432, 2143, 4321 roughly
+                ]
+            };
+            
+            // Initialize simple board for demo
+            useEffect(() => {
+                if(level === 4) setBoard([0,3,4,0, 4,0,0,2, 1,0,0,3, 0,2,1,0]);
+                else setBoard(Array(81).fill(0));
+            }, [level]);
 
-            // 生成网格数据
-            const renderGrid = () => {
-                const rects = [];
-                for (let y = 0; y < numA; y++) {
-                    for (let x = 0; x < numB; x++) {
-                        let fill = "#eee"; // 默认颜色
-                        let stroke = "#fff";
-                        
-                        // 区域判断
-                        if (x < 10 && y < 10) {
-                            fill = "#d1d5db"; // 10x10 基准区 (灰)
-                        } else if (x >= 10 && y < 10) {
-                            fill = "#86efac"; // 横向延伸 (绿)
-                        } else if (x < 10 && y >= 10) {
-                            fill = "#93c5fd"; // 纵向延伸 (蓝)
-                        } else {
-                            fill = "#fdba74"; // 角落增量 (橙)
-                        }
+            const updateCell = (num) => {
+                if (selected === null) return;
+                const newBoard = [...board];
+                newBoard[selected] = num;
+                setBoard(newBoard);
+            };
 
-                        rects.push(
-                            <rect 
-                                key={`${x}-${y}`}
-                                x={x * scale} 
-                                y={y * scale} 
-                                width={scale} 
-                                height={scale} 
-                                fill={fill} 
-                                stroke={stroke}
-                                strokeWidth="1"
-                            />
-                        );
+            return (
+                <LessonTemplate title="数独训练 (Sudoku)" grade="通用" tag="逻辑推理" color="teal">
+                     <div className="flex justify-center mb-6 gap-4">
+                        <button onClick={() => setLevel(4)} className={`px-4 py-2 rounded-full font-bold ${level===4 ? 'bg-teal-600 text-white' : 'bg-gray-100'}`}>入门 (4宫格)</button>
+                        <button onClick={() => setLevel(9)} className={`px-4 py-2 rounded-full font-bold ${level===9 ? 'bg-teal-600 text-white' : 'bg-gray-100'}`}>标准 (9宫格) [演示]</button>
+                    </div>
+
+                    <div className="flex flex-col md:flex-row gap-8 justify-center items-start">
+                        {/* Board */}
+                        <div 
+                            className="grid bg-gray-800 p-2 gap-0.5 border-4 border-gray-800"
+                            style={{ 
+                                gridTemplateColumns: `repeat(${level}, 1fr)`,
+                                width: '300px', height: '300px'
+                            }}
+                        >
+                            {board.map((val, i) => {
+                                // Add borders for blocks (simplified for 4x4: index % 2, row % 2)
+                                const isBlockRight = level === 4 ? (i % 4 === 1) : (i % 9 === 2 || i % 9 === 5);
+                                const isBlockBottom = level === 4 ? (Math.floor(i / 4) === 1) : (Math.floor(i / 9) === 2 || Math.floor(i / 9) === 5);
+                                
+                                return (
+                                    <div 
+                                        key={i}
+                                        onClick={() => setSelected(i)}
+                                        className={`
+                                            bg-white flex items-center justify-center text-xl font-bold cursor-pointer hover:bg-teal-50
+                                            ${selected === i ? 'bg-teal-200 ring-2 ring-teal-500 z-10' : ''}
+                                            ${isBlockRight ? 'mr-1' : ''}
+                                            ${isBlockBottom ? 'mb-1' : ''}
+                                            ${val === 0 ? 'text-teal-600' : 'text-gray-800'}
+                                        `}
+                                    >
+                                        {val !== 0 ? val : ''}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Controls */}
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 w-48">
+                            {Array.from({length: level}).map((_, i) => (
+                                <button 
+                                    key={i}
+                                    onClick={() => updateCell(i+1)}
+                                    className="aspect-square bg-white border-2 border-teal-100 rounded-lg text-2xl font-bold text-teal-700 hover:bg-teal-600 hover:text-white transition-colors shadow-sm"
+                                >
+                                    {i+1}
+                                </button>
+                            ))}
+                            <button onClick={() => updateCell(0)} className="col-span-full py-2 bg-red-100 text-red-600 rounded-lg font-bold hover:bg-red-200">清除</button>
+                        </div>
+                    </div>
+                    <div className="text-center mt-4 text-gray-400 text-sm">点击格子，然后选择右侧数字填入。</div>
+                </LessonTemplate>
+            );
+        };
+
+
+        // 3-4. 和差问题 (SumDifference) - [保持不变]
+        const SumDifference = () => {
+             const [big, setBig] = useState(20);
+             const [small, setSmall] = useState(10);
+             const sum = big + small;
+             const diff = big - small;
+             return (
+                 <LessonTemplate title="和差问题可视化" grade="小学三年级" tag="应用题模型" color="orange">
+                     <div className="flex flex-col gap-8">
+                         <div className="bg-orange-50 p-6 rounded-xl flex flex-col md:flex-row gap-8 justify-center items-center">
+                             <div className="flex flex-col items-center w-full md:w-1/3">
+                                 <label className="text-gray-500 text-sm font-bold mb-2">大数 (Big)</label>
+                                 <input type="range" min="10" max="50" step="1" value={big} onChange={e=>setBig(Number(e.target.value))} className="w-full accent-orange-600"/>
+                                 <span className="text-2xl font-bold text-orange-600">{big}</span>
+                             </div>
+                             <div className="flex flex-col items-center w-full md:w-1/3">
+                                 <label className="text-gray-500 text-sm font-bold mb-2">小数 (Small)</label>
+                                 <input type="range" min="1" max={big} step="1" value={small} onChange={e=>setSmall(Number(e.target.value))} className="w-full accent-green-600"/>
+                                 <span className="text-2xl font-bold text-green-600">{small}</span>
+                             </div>
+                         </div>
+                         <div className="flex flex-col md:flex-row gap-8">
+                             <div className="flex-1 bg-white border rounded-xl p-8 flex flex-col items-center justify-center min-h-[300px] relative">
+                                 <div className="relative w-full max-w-md">
+                                     <div className="flex items-center mb-4">
+                                         <div className="w-16 text-right mr-2 font-bold text-gray-600">大数</div>
+                                         <div style={{width: big * 5}} className="h-10 bg-orange-400 rounded-r shadow-sm flex items-center justify-center text-white font-bold transition-all duration-300">
+                                             {big}
+                                         </div>
+                                     </div>
+                                     <div className="flex items-center">
+                                         <div className="w-16 text-right mr-2 font-bold text-gray-600">小数</div>
+                                         <div style={{width: small * 5}} className="h-10 bg-green-400 rounded-r shadow-sm flex items-center justify-center text-white font-bold transition-all duration-300">
+                                             {small}
+                                         </div>
+                                         <div style={{width: (big-small) * 5}} className="h-10 border-2 border-dashed border-gray-300 ml-1 rounded flex items-center justify-center text-gray-400 text-xs transition-all duration-300">
+                                             差 {diff}
+                                         </div>
+                                     </div>
+                                     <div className="absolute top-0 right-0 h-full border-r-2 border-gray-800 translate-x-4"></div>
+                                     <div className="absolute top-1/2 right-0 translate-x-8 -translate-y-1/2 font-bold text-xl">和 {sum}</div>
+                                 </div>
+                             </div>
+                             <div className="w-full md:w-1/3 space-y-4">
+                                 <div className="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500">
+                                     <h4 className="font-bold text-blue-800 mb-2">求大数公式：</h4>
+                                     <p className="font-mono text-sm">(和 + 差) ÷ 2 = 大数</p>
+                                 </div>
+                                 <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-500">
+                                     <h4 className="font-bold text-green-800 mb-2">求小数公式：</h4>
+                                     <p className="font-mono text-sm">(和 - 差) ÷ 2 = 小数</p>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                 </LessonTemplate>
+             );
+        };
+
+        // 3-3. 数线段 (CountSegments) - [保持不变]
+        const CountSegments = () => {
+             const [points, setPoints] = useState(4);
+             const segments = points * (points - 1) / 2;
+             return (
+                 <LessonTemplate title="数线段规律" grade="小学三年级" tag="几何计数" color="indigo">
+                     <div className="flex flex-col items-center gap-8">
+                         <div className="flex items-center gap-4 bg-indigo-50 p-4 rounded-xl">
+                             <span className="font-bold text-gray-700">直线上点的数量 (n)：</span>
+                             <button onClick={()=>setPoints(Math.max(2, points-1))} className="w-8 h-8 rounded bg-white border font-bold hover:bg-gray-100">-</button>
+                             <span className="text-2xl font-bold text-indigo-600 w-8 text-center">{points}</span>
+                             <button onClick={()=>setPoints(Math.min(8, points+1))} className="w-8 h-8 rounded bg-white border font-bold hover:bg-gray-100">+</button>
+                         </div>
+                         <div className="relative w-full max-w-2xl h-64 bg-white border rounded-xl flex items-center justify-center p-8 overflow-hidden">
+                             <div className="absolute w-full h-1 bg-gray-800"></div>
+                             <div className="absolute w-full flex justify-between px-12 z-10">
+                                 {Array.from({length: points}).map((_, i) => (
+                                     <div key={i} className="flex flex-col items-center gap-2">
+                                         <div className="w-4 h-4 bg-indigo-600 rounded-full border-2 border-white shadow"></div>
+                                         <span className="text-xs font-bold text-gray-500">{String.fromCharCode(65+i)}</span>
+                                     </div>
+                                 ))}
+                             </div>
+                             <div className="absolute top-1/2 w-full px-12 -mt-8 flex justify-between pointer-events-none opacity-50">
+                                 {Array.from({length: points-1}).map((_, i) => (
+                                     <div key={i} className="h-6 border-b-2 border-indigo-300 rounded-b-lg flex-1 mx-1 text-center text-xs text-indigo-400">1</div>
+                                 ))}
+                             </div>
+                         </div>
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+                             <div className="bg-gray-50 p-4 rounded border">
+                                 <h4 className="font-bold mb-2">枚举法数一数：</h4>
+                                 <ul className="text-sm space-y-1 text-gray-600">
+                                     <li>基本线段 (1段长)：{points-1} 条</li>
+                                     {points > 2 && <li>组合线段 (2段长)：{points-2} 条</li>}
+                                     <li className="font-bold text-indigo-600 pt-2 border-t mt-2">
+                                         算式：{Array.from({length: points-1}).map((_,i) => points-1-i).join(' + ')} = {segments}
+                                     </li>
+                                 </ul>
+                             </div>
+                             <div className="bg-yellow-50 p-4 rounded border border-yellow-200">
+                                 <h4 className="font-bold text-yellow-800 mb-2">大招公式：</h4>
+                                 <div className="text-center py-4">
+                                     <div className="text-xl font-mono font-bold text-gray-800">
+                                         {points} × ({points}-1) ÷ 2 = <span className="text-red-600">{segments}</span>
+                                     </div>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+                 </LessonTemplate>
+             );
+        };
+
+        // 3-6. 周长可视化 - [保持不变]
+        const PerimeterVisual = () => {
+             const [w, setW] = useState(5);
+             const [h, setH] = useState(3);
+             return (
+                 <LessonTemplate title="图形的周长" grade="小学三年级" tag="几何基础" color="teal">
+                      <div className="flex flex-col md:flex-row items-center gap-8 justify-center">
+                         <div className="space-y-6 w-48">
+                             <div>
+                                 <label className="text-sm font-bold text-gray-500">长: {w} cm</label>
+                                 <input type="range" min="1" max="10" value={w} onChange={e=>setW(Number(e.target.value))} className="w-full accent-teal-500"/>
+                             </div>
+                             <div>
+                                 <label className="text-sm font-bold text-gray-500">宽: {h} cm</label>
+                                 <input type="range" min="1" max="8" value={h} onChange={e=>setH(Number(e.target.value))} className="w-full accent-teal-500"/>
+                             </div>
+                             <div className="bg-teal-50 p-4 rounded text-teal-800 text-sm space-y-2 border-l-4 border-teal-500">
+                                 <p className="text-xl font-bold">({w}+{h}) × 2 = {(w+h)*2} cm</p>
+                             </div>
+                         </div>
+                         <div className="relative bg-white border border-gray-200 shadow-inner" style={{width: 340, height: 280}}>
+                             <div className="absolute inset-0 grid grid-cols-10 grid-rows-8 opacity-10 pointer-events-none">
+                                 {Array.from({length: 80}).map((_,i) => <div key={i} className="border border-gray-400"></div>)}
+                             </div>
+                             <div 
+                                 className="absolute bg-teal-100 border-4 border-teal-600 transition-all duration-300 flex items-center justify-center"
+                                 style={{width: w*30, height: h*30, left: 20, top: 20}}
+                             >
+                                 <span className="text-teal-800/20 font-bold text-4xl">周长</span>
+                                 <div className="absolute -top-6 text-xs font-bold text-teal-700">{w} cm</div>
+                                 <div className="absolute -left-6 text-xs font-bold text-teal-700">{h} cm</div>
+                             </div>
+                         </div>
+                      </div>
+                 </LessonTemplate>
+             )
+        };
+
+        // --- 主程序 ---
+        const App = () => {
+            const [section, setSection] = useState('primary'); 
+            const [grade, setGrade] = useState(1); 
+            const [activeId, setActiveId] = useState('make10');
+
+            // 完整的 K-9 课程体系
+            const MENU = {
+                games: {
+                    name: "思维游戏",
+                    grades: ['通用'],
+                    modules: {
+                        '通用': [
+                            { id: 'sudoku', title: '数独训练', icon: '🔢', comp: <SudokuGame /> },
+                            { id: '99', title: '大九九乘法', icon: '✖️', comp: <MultiplicationTable /> },
+                            { id: '24', title: '24点计算', icon: '🎴', desc: '利用加减乘除计算24' },
+                            { id: 'klotski', title: '华容道', icon: '🧩', desc: '经典的滑块益智游戏' }
+                        ]
+                    }
+                },
+                primary: {
+                    name: "小学部",
+                    grades: [1, 2, 3, 4, 5, 6],
+                    modules: {
+                        1: [
+                            { id: 'make10', title: '1. 凑十法', icon: '➕', comp: <MakeTen /> },
+                            { id: 'cmp', title: '2. 比大小', icon: '⚖️', comp: <CompareNumbers /> },
+                            { id: 'clock', title: '3. 认识钟表', icon: '⏰', desc: '认识整点和半点' },
+                        ],
+                        2: [
+                            { id: 'mul', title: '1. 乘法意义', icon: '✖️', desc: '乘法是加法的简便运算' },
+                            { id: 'unit', title: '2. 长度单位', icon: '📏', desc: '米和厘米' },
+                        ],
+                        3: [
+                            { id: 'calc_add_sub', title: '1. 整数加减巧算', icon: '➕', desc: '凑整法、带符号搬家', formula: 'a - b - c = a - (b + c)' },
+                            { id: 'enum', title: '2. 枚举法', icon: '📝', desc: '有序思考，不重不漏', formula: '字典排列法 / 树形图' },
+                            { id: 'seg_count', title: '3. 数线段', icon: '📏', comp: <CountSegments /> },
+                            { id: 'sum_diff', title: '4. 和差问题', icon: '⚖️', comp: <SumDifference /> },
+                            { id: 'calc_mul_div', title: '5. 整数乘除巧算', icon: '✖️', desc: '提取公因数', formula: 'a×c + b×c = (a+b)×c' },
+                            { id: 'perimeter', title: '6. 周长', icon: '🔲', comp: <PerimeterVisual /> },
+                        ],
+                        4: [
+                            { id: 'jitu', title: '1. 鸡兔同笼', icon: '🐔', comp: <ChickenRabbit /> },
+                            { id: 'lines', title: '2. 平行与垂直', icon: '🛤️', desc: '直线的位置关系' },
+                        ],
+                        5: [
+                            { id: 'motion', title: '1. 行程问题', icon: '🏎️', comp: <MotionProblem /> },
+                            { id: 'polygon', title: '2. 多边形面积', icon: '🔷', desc: '平行四边形、三角形' },
+                        ],
+                        6: [
+                            { id: 'circle', title: '1. 圆的面积', icon: '🔴', desc: '化曲为直' },
+                            { id: 'ratio', title: '2. 比和比例', icon: '➗', desc: '比的基本性质' },
+                        ]
+                    }
+                },
+                middle: {
+                    name: "初中部",
+                    grades: [7, 8, 9],
+                    modules: {
+                        7: [
+                            { id: 'numline', title: '数轴与绝对值', icon: '📏', desc: '数形结合' },
+                            { id: 'leq', title: '一元一次方程', icon: '=', desc: '解方程步骤' },
+                        ],
+                        8: [
+                            { id: 'horse', title: '将军饮马', icon: '🐎', desc: '轴对称求最值' },
+                            { id: 'func1', title: '一次函数', icon: '📈', desc: 'k与b的几何意义' },
+                        ],
+                        9: [
+                            { id: 'quad', title: '二次函数', icon: '∪', desc: '抛物线顶点式' },
+                            { id: 'sim', title: '相似三角形', icon: '⚠️', desc: '判定与性质' },
+                        ]
                     }
                 }
-                return rects;
             };
 
-            return (
-                <div className="p-4 bg-white rounded-xl shadow-md border border-blue-100">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center">
-                        <span className="bg-blue-600 text-white p-1 rounded mr-2 text-sm">速算</span>
-                        大九九乘法原理 (11~19)
-                    </h3>
-                    
-                    <div className="mb-6 bg-blue-50 p-4 rounded-lg">
-                        <div className="flex flex-col md:flex-row gap-6 justify-center items-center">
-                            <div className="w-full md:w-auto">
-                                <label className="block text-sm text-gray-600 mb-1">纵向数字 (11-19)</label>
-                                <div className="flex items-center gap-2">
-                                    <input 
-                                        type="range" min="11" max="19" 
-                                        value={numA} onChange={(e) => setNumA(parseInt(e.target.value))}
-                                        className="accent-blue-600"
-                                    />
-                                    <span className="font-bold text-xl w-8 text-center">{numA}</span>
-                                </div>
-                            </div>
-                            <div className="text-gray-400 font-bold">×</div>
-                            <div className="w-full md:w-auto">
-                                <label className="block text-sm text-gray-600 mb-1">横向数字 (11-19)</label>
-                                <div className="flex items-center gap-2">
-                                    <input 
-                                        type="range" min="11" max="19" 
-                                        value={numB} onChange={(e) => setNumB(parseInt(e.target.value))}
-                                        className="accent-blue-600"
-                                    />
-                                    <span className="font-bold text-xl w-8 text-center">{numB}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col lg:flex-row gap-8">
-                        {/* 左侧：视觉演示区 */}
-                        <div className="flex-1 flex justify-center bg-gray-50 border rounded-lg p-4 overflow-hidden relative min-h-[300px] items-center">
-                            <svg width={numB * scale} height={numA * scale} className="transition-all duration-300 shadow-sm">
-                                <g>
-                                    {renderGrid()}
-                                    
-                                    {/* 区域文字标注 (浮在网格之上) */}
-                                    <text x={5*scale} y={5*scale} textAnchor="middle" fill="#555" fontSize="12" fontWeight="bold" style={{pointerEvents:'none'}}>10×10</text>
-                                    {numB > 10 && <text x={10*scale + (unitB*scale)/2} y={5*scale} textAnchor="middle" fill="#166534" fontSize="10" fontWeight="bold">10×{unitB}</text>}
-                                    {numA > 10 && <text x={5*scale} y={10*scale + (unitA*scale)/2} textAnchor="middle" fill="#1e40af" fontSize="10" fontWeight="bold">{unitA}×10</text>}
-                                    {numA > 10 && numB > 10 && <text x={10*scale + (unitB*scale)/2} y={10*scale + (unitA*scale)/2} textAnchor="middle" fill="#9a3412" fontSize="10" fontWeight="bold">{unitA}×{unitB}</text>}
-                                </g>
-                            </svg>
-                            
-                            {/* 外部尺寸标注 */}
-                            <div className="absolute left-2 top-1/2 -translate-y-1/2 -translate-x-full text-xs font-bold text-gray-500">{numA}</div>
-                            <div className="absolute top-2 left-1/2 -translate-x-1/2 -translate-y-full text-xs font-bold text-gray-500">{numB}</div>
-                        </div>
-
-                        {/* 右侧：计算步骤区 */}
-                        <div className="w-full lg:w-80 space-y-6">
-                            
-                            {/* 1. 经典例题展示 */}
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                                <h4 className="font-bold text-yellow-800 border-b border-yellow-200 pb-2 mb-2 flex items-center">
-                                    <span className="mr-2">💡</span> 速算方法 (例题 12×14)
-                                </h4>
-                                <div className="text-sm text-gray-700 space-y-2 font-mono leading-relaxed">
-                                    <p>12 × 14</p>
-                                    <p>= 12 × (10 + 4)</p>
-                                    <p>= 12×10 + (10+2)×4 <span className="text-gray-400 text-xs">//拆解</span></p>
-                                    <p>= (12+4)×10 + 2×4 <span className="text-yellow-600 text-xs font-bold">//凑整关键</span></p>
-                                    <p>= 160 + 8</p>
-                                    <p className="font-bold text-lg">= 168</p>
-                                </div>
-                                <div className="mt-2 text-xs text-yellow-700 bg-yellow-100 p-2 rounded">
-                                    <strong>口诀：</strong>首数加尾数，乘以10，再加上尾数乘尾数。
-                                </div>
-                            </div>
-
-                            {/* 2. 当前题目动态推导 */}
-                            <div className="bg-white border rounded-lg p-4 shadow-sm">
-                                <h4 className="font-bold text-gray-700 border-b pb-2 mb-2">当前计算: {numA} × {numB}</h4>
-                                
-                                <div className="space-y-3 text-sm">
-                                    <div className="flex flex-col gap-1">
-                                        <div className="text-gray-500 text-xs">第一步：(首数 + 尾数) × 10</div>
-                                        <div className="font-mono text-base text-blue-600 bg-blue-50 p-1 rounded w-fit">
-                                            ({numA} + {unitB}) × 10 = <span className="font-bold">{step1Res}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col gap-1">
-                                        <div className="text-gray-500 text-xs">第二步：尾数 × 尾数</div>
-                                        <div className="font-mono text-base text-orange-500 bg-orange-50 p-1 rounded w-fit">
-                                            {unitA} × {unitB} = <span className="font-bold">{step2Res}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="border-t pt-2 mt-2">
-                                        <div className="text-gray-500 text-xs">最终结果</div>
-                                        <div className="font-mono text-2xl font-black text-gray-800">
-                                            {step1Res} + {step2Res} = <span className="text-green-600">{finalRes}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                        </div>
-                    </div>
-                </div>
-            );
-        };
-
-        const App = () => {
-            const [activeTab, setActiveTab] = useState('big99');
+            const currentModules = section === 'games' ? MENU.games.modules['通用'] : MENU[section].modules[grade] || [];
+            const activeModuleData = currentModules.find(m => m.id === activeId);
 
             return (
-                <div className="max-w-3xl mx-auto min-h-screen p-4 md:p-8">
-                    <header className="mb-8 text-center">
-                        <h1 className="text-3xl md:text-4xl font-black text-gray-800 tracking-tight">
-                            必提<span className="text-green-600">教育</span>
-                        </h1>
-                        <p className="text-gray-500 mt-2">可视化 · 互动 · 深度理解</p>
-                    </header>
+                <div className="h-screen flex flex-col md:flex-row max-w-7xl mx-auto bg-gray-50 overflow-hidden">
+                    <aside className="w-full md:w-64 bg-white border-r flex flex-col h-full z-10 shadow-lg md:shadow-none">
+                        <div className="p-6 border-b">
+                            <h1 className="text-2xl font-black text-gray-800 tracking-tight">
+                                必提<span className="text-green-600">教育</span>
+                            </h1>
+                            <p className="text-xs text-gray-400 mt-1">数学思维智能系统 v1.5</p>
+                        </div>
+                        <div className="flex p-2 gap-1 border-b bg-gray-50">
+                            {[
+                                {id:'primary', label:'小学'},
+                                {id:'middle', label:'初中'},
+                                {id:'games', label:'游戏'}
+                            ].map(item => (
+                                <button 
+                                    key={item.id}
+                                    onClick={() => { setSection(item.id); setGrade(item.id==='games'?'通用':(item.id==='primary'?1:7)); }}
+                                    className={`flex-1 py-2 text-xs font-bold rounded transition-all ${section === item.id ? 'bg-gray-800 text-white shadow' : 'text-gray-500 hover:bg-gray-200'}`}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                        {section !== 'games' && (
+                            <div className="px-4 py-3 border-b">
+                                <div className="text-[10px] font-bold text-gray-400 mb-2 uppercase tracking-wider">选择年级</div>
+                                <div className="flex flex-wrap gap-2">
+                                    {MENU[section].grades.map(g => (
+                                        <button key={g} onClick={() => { setGrade(g); setActiveId(''); }} className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-all ${grade === g ? 'bg-green-100 text-green-700 ring-2 ring-green-600' : 'bg-white border hover:bg-gray-50 text-gray-600'}`}>
+                                            {g}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                            {currentModules.map(m => (
+                                <button key={m.id} onClick={() => setActiveId(m.id)} className={`w-full text-left px-3 py-3 rounded-xl flex items-center gap-3 transition-all border ${activeId === m.id ? 'bg-green-50 border-green-500 text-green-800 shadow-sm' : 'bg-white border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-200'}`}>
+                                    <span className="text-xl">{m.icon}</span>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="font-bold text-sm truncate">{m.title}</div>
+                                        {!m.comp && <div className="text-[10px] text-gray-400">概念卡片</div>}
+                                    </div>
+                                    {activeId === m.id && <span className="text-green-600">▶</span>}
+                                </button>
+                            ))}
+                        </div>
+                    </aside>
 
-                    {/* 导航 */}
-                    <div className="flex flex-wrap justify-center gap-2 mb-8 bg-white p-1 rounded-2xl shadow-sm w-fit mx-auto border">
-                        <button 
-                            onClick={() => setActiveTab('big99')}
-                            className={`flex items-center space-x-2 px-4 py-2 rounded-full transition ${activeTab === 'big99' ? 'bg-blue-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            <IconGrid /> <span>大九九速算</span>
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('geo')}
-                            className={`flex items-center space-x-2 px-4 py-2 rounded-full transition ${activeTab === 'geo' ? 'bg-green-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            <IconGeometry /> <span>几何动点</span>
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('fraction')}
-                            className={`flex items-center space-x-2 px-4 py-2 rounded-full transition ${activeTab === 'fraction' ? 'bg-orange-500 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            <IconPizza /> <span>分数原理</span>
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('game')}
-                            className={`flex items-center space-x-2 px-4 py-2 rounded-full transition ${activeTab === 'game' ? 'bg-purple-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            <IconGame /> <span>口算竞技</span>
-                        </button>
-                    </div>
-
-                    {/* 内容区 */}
-                    <main>
-                        {activeTab === 'big99' && <BigMultiplicationVisualizer />}
-                        {activeTab === 'geo' && <MovingPointLab />}
-                        {activeTab === 'fraction' && <FractionVisualizer />}
-                        {activeTab === 'game' && <MathGame />}
+                    <main className="flex-1 p-4 md:p-8 overflow-y-auto bg-slate-50 relative">
+                         {activeModuleData ? (
+                             activeModuleData.comp ? activeModuleData.comp : (
+                                 <ConceptCard 
+                                    title={activeModuleData.title} 
+                                    desc={activeModuleData.desc} 
+                                    formula={activeModuleData.formula} 
+                                    grade={grade} 
+                                 />
+                             )
+                         ) : <div className="text-center p-10 text-gray-400">请选择左侧菜单开始学习</div>}
                     </main>
-
-                    <footer className="mt-12 text-center text-xs text-gray-400">
-                        <p>© 2025 必提教育 | AI 辅助教学演示系统</p>
-                        <p>让家长看见思考的过程，让孩子爱上数学</p>
-                    </footer>
                 </div>
             );
         };
